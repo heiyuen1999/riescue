@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riescue Bug Tracker Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #eee;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 20px 0 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+        
+        .header .subtitle {
+            color: #888;
+            font-size: 0.9rem;
+        }
+        
+        .refresh-info {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #666;
+            font-size: 0.8rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .stat-card .value {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            color: #888;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .stat-card.total .value { color: #00d4ff; }
+        .stat-card.passed .value { color: #00ff88; }
+        .stat-card.failed .value { color: #ff6b6b; }
+        .stat-card.pass-rate .value { color: #feca57; }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .chart-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .chart-card h3 {
+            margin-bottom: 20px;
+            color: #ccc;
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+        
+        .bug-list {
+            max-width: 1200px;
+            margin: 30px auto;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .bug-list h3 {
+            margin-bottom: 20px;
+            color: #ccc;
+        }
+        
+        .bug-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .bug-table th,
+        .bug-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .bug-table th {
+            color: #888;
+            font-weight: 500;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+        }
+        
+        .bug-table tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .badge.MEMORY_ACCESS { background: #ff6b6b33; color: #ff6b6b; }
+        .badge.ILLEGAL_INSTRUCTION { background: #feca5733; color: #feca57; }
+        .badge.PRIVILEGE_VIOLATION { background: #48dbfb33; color: #48dbfb; }
+        .badge.ARITHMETIC_ERROR { background: #ff9ff333; color: #ff9ff3; }
+        .badge.TIMEOUT { background: #54a0ff33; color: #54a0ff; }
+        .badge.UNKNOWN { background: #636e7233; color: #636e72; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            color: #555;
+            font-size: 0.8rem;
+        }
+        
+        @media (max-width: 768px) {
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .stat-card .value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🐛 Riescue Bug Tracker</h1>
+        <div class="subtitle">CPU 验证测试结果看板</div>
+    </div>
+    
+    <div class="refresh-info">
+        <span id="lastUpdate">最后更新: --</span>
+        <span style="margin: 0 10px;">|</span>
+        <label style="cursor: pointer;">
+            <input type="checkbox" id="autoRefresh" checked> 自动刷新 (30s)
+        </label>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card total">
+            <div class="value" id="totalRuns">0</div>
+            <div class="label">总测试数</div>
+        </div>
+        <div class="stat-card passed">
+            <div class="value" id="passedRuns">0</div>
+            <div class="label">通过</div>
+        </div>
+        <div class="stat-card failed">
+            <div class="value" id="failedRuns">0</div>
+            <div class="label">失败</div>
+        </div>
+        <div class="stat-card pass-rate">
+            <div class="value" id="passRate">0%</div>
+            <div class="label">通过率</div>
+        </div>
+    </div>
+    
+    <div class="charts-container">
+        <div class="chart-card">
+            <h3>📈 每日失败趋势</h3>
+            <div class="chart-wrapper">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h3>🔴 Bug 类型分布</h3>
+            <div class="chart-wrapper">
+                <canvas id="distributionChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="bug-list">
+        <h3>📋 最近 Bug 列表</h3>
+        <table class="bug-table" id="bugTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>测试名称</th>
+                    <th>日期</th>
+                    <th>类型</th>
+                    <th>异常</th>
+                    <th>内存地址</th>
+                </tr>
+            </thead>
+            <tbody id="bugTableBody">
+            </tbody>
+        </table>
+        <div class="empty-state" id="noBugs" style="display: none;">
+            暂无 Bug 记录
+        </div>
+    </div>
+    
+    <div class="footer">
+        Generated by Riescue Bug Tracker | Auto-refresh enabled
+    </div>
+    
+    <script>
+        // Chart.js 全局配置
+        Chart.defaults.color = '#888';
+        Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+        
+        let trendChart = null;
+        let distributionChart = null;
+        
+        // 加载数据
+        async function loadData() {
+            try {
+                const [testsRes, bugsRes, dailyRes, distRes] = await Promise.all([
+                    fetch('data/tests_run.json'),
+                    fetch('data/bugs.json'),
+                    fetch('data/summary/daily_stats.csv'),
+                    fetch('data/summary/bug_distribution.csv')
+                ]);
+                
+                const testsData = await testsRes.json();
+                const bugsData = await bugsRes.json();
+                const dailyCsv = await dailyRes.text();
+                const distCsv = await distRes.text();
+                
+                updateStats(testsData.stats);
+                updateTrendChart(parseCSV(dailyCsv));
+                updateDistributionChart(parseCSV(distCsv));
+                updateBugTable(bugsData.bugs);
+                
+                document.getElementById('lastUpdate').textContent = 
+                    '最后更新: ' + new Date().toLocaleTimeString();
+                
+            } catch (error) {
+                console.error('加载数据失败:', error);
+            }
+        }
+        
+        // 解析 CSV
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            const headers = lines[0].split(',');
+            const data = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                const row = {};
+                headers.forEach((h, idx) => {
+                    row[h] = values[idx];
+                });
+                data.push(row);
+            }
+            return data;
+        }
+        
+        // 更新统计卡片
+        function updateStats(stats) {
+            document.getElementById('totalRuns').textContent = stats.total_runs || 0;
+            document.getElementById('passedRuns').textContent = stats.passed || 0;
+            document.getElementById('failedRuns').textContent = stats.failed || 0;
+            
+            const rate = stats.total_runs > 0 
+                ? ((stats.passed / stats.total_runs) * 100).toFixed(1) 
+                : 0;
+            document.getElementById('passRate').textContent = rate + '%';
+        }
+        
+        // 更新趋势图
+        function updateTrendChart(data) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            
+            const dates = data.map(d => d.date);
+            const failed = data.map(d => parseInt(d.failed));
+            const passed = data.map(d => parseInt(d.passed));
+            
+            if (trendChart) {
+                trendChart.destroy();
+            }
+            
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: '失败',
+                            data: failed,
+                            borderColor: '#ff6b6b',
+                            backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: '通过',
+                            data: passed,
+                            borderColor: '#00ff88',
+                            backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 更新分布饼图
+        function updateDistributionChart(data) {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            
+            const labels = data.map(d => d.category);
+            const counts = data.map(d => parseInt(d.count));
+            
+            const colors = [
+                '#ff6b6b', '#feca57', '#48dbfb', '#1dd1a1', 
+                '#5f27cd', '#ff9ff3', '#54a0ff', '#636e72'
+            ];
+            
+            if (distributionChart) {
+                distributionChart.destroy();
+            }
+            
+            distributionChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 更新 Bug 表格
+        function updateBugTable(bugs) {
+            const tbody = document.getElementById('bugTableBody');
+            const noBugs = document.getElementById('noBugs');
+            
+            if (!bugs || bugs.length === 0) {
+                tbody.innerHTML = '';
+                noBugs.style.display = 'block';
+                return;
+            }
+            
+            noBugs.style.display = 'none';
+            tbody.innerHTML = bugs.map(bug => `
+                <tr>
+                    <td>${bug.id}</td>
+                    <td>${bug.test_name}</td>
+                    <td>${bug.date_detected}</td>
+                    <td><span class="badge ${bug.category}">${bug.category}</span></td>
+                    <td>${bug.exception_type || '-'}</td>
+                    <td>${bug.memory_addr || '-'}</td>
+                </tr>
+            `).join('');
+        }
+        
+        // 自动刷新
+        let refreshInterval;
+        function setupAutoRefresh() {
+            const checkbox = document.getElementById('autoRefresh');
+            
+            function toggle() {
+                if (checkbox.checked) {
+                    refreshInterval = setInterval(loadData, 30000);
+                } else {
+                    clearInterval(refreshInterval);
+                }
+            }
+            
+            checkbox.addEventListener('change', toggle);
+            toggle();
+        }
+        
+        // 初始化
+        loadData();
+        setupAutoRefresh();
+    </script>
+</body>
+</html>

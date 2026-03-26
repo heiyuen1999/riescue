@@ -1,0 +1,21 @@
+{
+  "bugs": [
+    {
+      "id": "BUG001",
+      "test_name": "exceptions",
+      "date_detected": "2026-03-21",
+      "severity": "MEDIUM",
+      "category": "UNKNOWN",
+      "exception_type": "data3",
+      "pc": null,
+      "memory_addr": "0x0000000000001000",
+      "config": {
+        "priv_mode": "MACHINE",
+        "env": "TEST_ENV_BARE_METAL",
+        "paging": "DISABLE",
+        "seed": null
+      },
+      "reproduced": true
+    }
+  ]
+}

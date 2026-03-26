@@ -1,0 +1,12 @@
+# RiescueD fact 测试运行命令
+
+source ~/Desktop/riescue_runs/venv/bin/activate
+export RV_GCC=/home/zengxiyuan/riscv/bin/riscv64-unknown-elf-gcc
+
+riescued -t /home/zengxiyuan/Desktop/riescue/riescue/dtest_framework/tests/fact.s \
+  --iss spike \
+  --spike_path /home/zengxiyuan/Desktop/tt_spike/tt_spike \
+  --third_party_spike \
+  --test_priv_mode machine \
+  --test_env bare_metal \
+  --run_iss

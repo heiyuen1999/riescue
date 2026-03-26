@@ -1,0 +1,13 @@
+# RiescueD exceptions 测试运行命令 (需要分页模式)
+
+source ~/Desktop/riescue_runs/venv/bin/activate
+export RV_GCC=/home/zengxiyuan/riscv/bin/riscv64-unknown-elf-gcc
+
+# 注意: 此测试需要启用分页模式，当前配置下会失败
+riescued -t /home/zengxiyuan/Desktop/riescue/riescue/dtest_framework/tests/exceptions.s \
+  --iss spike \
+  --spike_path /home/zengxiyuan/Desktop/tt_spike/tt_spike \
+  --third_party_spike \
+  --test_priv_mode machine \
+  --test_env bare_metal \
+  --run_iss
